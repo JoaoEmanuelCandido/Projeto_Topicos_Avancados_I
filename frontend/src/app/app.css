@@ -1,0 +1,53 @@
+.shell {
+  width: min(1240px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 1.5rem 0 3rem;
+}
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid #374151;
+  padding-bottom: 1rem;
+}
+
+.topo h1 {
+  margin: 0;
+}
+
+.subtitulo {
+  margin: 0.3rem 0 0;
+  color: #9ca3af;
+}
+
+.abas {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.abas button {
+  padding: 0.55rem 1rem;
+  border: 1px solid #374151;
+  border-radius: 0.45rem;
+  background: #1f2937;
+  color: #e5e7eb;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.abas button.ativa {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+
+.stream-card {
+  background: #1f2937;
+  border: 1px solid #374151;
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+}

@@ -95,29 +95,11 @@ export class OllamaProvider implements ModeloProvider {
         tokensSaida: response.data.eval_count,
       };
     } catch (error: unknown) {
-      if (error instanceof BadGatewayException) {
-        throw error;
-      }
-
-      if (axios.isAxiosError(error)) {
-        if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
-          throw new GatewayTimeoutException(
-            'Tempo limite da inferência excedido',
-          );
-        }
-
-        if (
-          error.code === 'ECONNREFUSED' ||
-          error.code === 'ENOTFOUND' ||
-          error.code === 'EAI_AGAIN'
-        ) {
-          throw new ServiceUnavailableException(
-            'Servidor de IA indisponível',
-          );
-        }
-      }
-
-      throw new BadGatewayException('Falha ao consultar o modelo');
+      this.tratarErroHttp(
+        error,
+        'Tempo limite da inferência excedido',
+        'Falha ao consultar o modelo',
+      );
     }
   }
 
@@ -128,27 +110,35 @@ export class OllamaProvider implements ModeloProvider {
       this.config.get<string>('OLLAMA_TIMEOUT_MS') ?? '30000',
     );
 
-    const response = await this.http.axiosRef.post<OllamaChatResponse>(
-      `${baseUrl}/api/chat`,
-      {
-        model,
-        messages: input.messages,
-        stream: false,
-      },
-      { timeout },
-    );
+    try {
+      const response = await this.http.axiosRef.post<OllamaChatResponse>(
+        `${baseUrl}/api/chat`,
+        {
+          model,
+          messages: input.messages,
+          stream: false,
+        },
+        { timeout },
+      );
 
-    const content = response.data.message?.content?.trim();
-    if (!content) {
-      throw new BadGatewayException('Resposta inválida do modelo');
+      const content = response.data.message?.content?.trim();
+      if (!content) {
+        throw new BadGatewayException('Resposta inválida do modelo');
+      }
+
+      return {
+        resposta: content,
+        modelo: response.data.model,
+        tokensEntrada: response.data.prompt_eval_count,
+        tokensSaida: response.data.eval_count,
+      };
+    } catch (error: unknown) {
+      this.tratarErroHttp(
+        error,
+        'Tempo limite da inferência excedido',
+        'Falha ao consultar o modelo',
+      );
     }
-
-    return {
-      resposta: content,
-      modelo: response.data.model,
-      tokensEntrada: response.data.prompt_eval_count,
-      tokensSaida: response.data.eval_count,
-    };
   }
 
   async analisarArquivo(input: AnalisarArquivoInput): Promise<AnalisarArquivoOutput> {
@@ -204,30 +194,38 @@ export class OllamaProvider implements ModeloProvider {
         tokensSaida: response.data.eval_count,
       };
     } catch (error: unknown) {
-      if (error instanceof BadGatewayException) {
-        throw error;
-      }
-
-      if (axios.isAxiosError(error)) {
-        if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
-          throw new GatewayTimeoutException(
-            'Tempo limite da análise excedido',
-          );
-        }
-
-        if (
-          error.code === 'ECONNREFUSED' ||
-          error.code === 'ENOTFOUND' ||
-          error.code === 'EAI_AGAIN'
-        ) {
-          throw new ServiceUnavailableException(
-            'Servidor de IA indisponível',
-          );
-        }
-      }
-
-      throw new BadGatewayException('Falha ao analisar o arquivo');
+      this.tratarErroHttp(
+        error,
+        'Tempo limite da análise excedido',
+        'Falha ao analisar o arquivo',
+      );
     }
+  }
+
+  private tratarErroHttp(
+    error: unknown,
+    mensagemTimeout: string,
+    mensagemPadrao: string,
+  ): never {
+    if (error instanceof BadGatewayException) {
+      throw error;
+    }
+
+    if (axios.isAxiosError(error)) {
+      if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+        throw new GatewayTimeoutException(mensagemTimeout);
+      }
+
+      if (
+        error.code === 'ECONNREFUSED' ||
+        error.code === 'ENOTFOUND' ||
+        error.code === 'EAI_AGAIN'
+      ) {
+        throw new ServiceUnavailableException('Servidor de IA indisponível');
+      }
+    }
+
+    throw new BadGatewayException(mensagemPadrao);
   }
 
   async *gerarStream(input: GerarStreamInput): AsyncIterable<string> {

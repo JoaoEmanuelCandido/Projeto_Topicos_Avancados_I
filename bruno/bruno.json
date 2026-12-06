@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "Projeto Final - Encontros 16 a 18",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ]
+}

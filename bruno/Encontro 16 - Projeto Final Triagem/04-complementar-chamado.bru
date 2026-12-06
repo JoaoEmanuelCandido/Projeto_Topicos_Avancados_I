@@ -1,0 +1,17 @@
+meta {
+  name: 04 - Complementar Chamado
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/chamados/triagem/{{chamadoId}}/complementar
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "complemento": "O erro aparece na disciplina de Redes de Computadores e exibe a mensagem Código 500 - falha interna."
+  }
+}

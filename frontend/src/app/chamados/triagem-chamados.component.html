@@ -1,0 +1,352 @@
+<div class="triagem-layout">
+  <aside class="painel-lateral">
+    <section class="card">
+      <h2>Novo chamado acadêmico</h2>
+      <form (ngSubmit)="abrirChamado()">
+        <label for="novo-chamado">Descrição do problema</label>
+        <textarea
+          id="novo-chamado"
+          name="novoTexto"
+          rows="4"
+          maxlength="2000"
+          [(ngModel)]="novoTexto"
+          placeholder="Ex.: Estou tentando confirmar minha matrícula no SIGAA, mas ocorre um erro na tela final."
+          [disabled]="enviando()"
+          required
+        ></textarea>
+        <div class="acoes-linha">
+          <span class="contador">{{ novoTexto.length }}/2000</span>
+          <div class="botoes">
+            <button type="submit" [disabled]="enviando()">
+              {{ enviando() ? 'Analisando...' : 'Abrir e analisar' }}
+            </button>
+            @if (enviando()) {
+              <button
+                type="button"
+                class="btn-secundario"
+                (click)="cancelarRequisicao()"
+              >
+                Cancelar
+              </button>
+            }
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="cabecalho-lista">
+        <h2>Chamados registrados</h2>
+        <button
+          type="button"
+          class="btn-secundario"
+          (click)="carregarLista()"
+          [disabled]="carregandoLista()"
+        >
+          Atualizar
+        </button>
+      </div>
+
+      @if (carregandoLista()) {
+        <p class="vazio">Carregando registros...</p>
+      } @else if (chamados().length === 0) {
+        <p class="vazio">Nenhum chamado registrado ainda.</p>
+      } @else {
+        <ul class="lista-chamados">
+          @for (item of chamados(); track item.id) {
+            <li>
+              <button
+                type="button"
+                class="item-chamado"
+                [class.ativo]="selecionado()?.id === item.id"
+                (click)="selecionarChamado(item.id)"
+              >
+                <span class="badge" [attr.data-estado]="item.estado">
+                  {{ labelEstado(item.estado) }}
+                </span>
+                <span class="resumo-texto">{{ item.textoOriginal }}</span>
+                <small>{{ item.atualizadoEm | date: 'dd/MM/yyyy HH:mm' }}</small>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </aside>
+
+  <section class="painel-detalhe">
+    @if (erro()) {
+      <div class="alerta alerta-erro" role="alert">{{ erro() }}</div>
+    }
+    @if (aviso()) {
+      <div class="alerta alerta-info" role="status">{{ aviso() }}</div>
+    }
+
+    @if (selecionado(); as chamado) {
+      <div class="card">
+        <div class="detalhe-topo">
+          <span class="badge" [attr.data-estado]="chamado.estado">
+            {{ labelEstado(chamado.estado) }}
+          </span>
+          <small>
+            Última alteração: {{ chamado.origemUltimaAlteracao }} em
+            {{ chamado.atualizadoEm | date: 'dd/MM/yyyy HH:mm' }}
+          </small>
+        </div>
+
+        <h3>Texto original do chamado</h3>
+        <p class="texto-original">{{ chamado.textoOriginal }}</p>
+
+        @if (chamado.motivoRevisaoHumana) {
+          <div class="alerta alerta-aviso">
+            <strong>Revisão humana recomendada:</strong>
+            {{ chamado.motivoRevisaoHumana }}
+          </div>
+        }
+
+        <div class="resultados-grid">
+          <div class="subcard">
+            <h4>Proposta da IA</h4>
+            @if (chamado.resultadoIa; as ia) {
+              <p>
+                <strong>Suficientes:</strong>
+                {{ ia.suficientes ? 'Sim' : 'Não' }}
+              </p>
+              @if (ia.informacoesAusentes.length > 0) {
+                <ul class="lista-perguntas">
+                  @for (info of ia.informacoesAusentes; track info.informacao) {
+                    <li>
+                      <strong>{{ info.informacao }}</strong>
+                      <p>{{ info.pergunta }}</p>
+                      <small>Motivo: {{ info.motivo }}</small>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="vazio">Nenhuma informação adicional pendente.</p>
+              }
+            } @else {
+              <p class="vazio">
+                Sem resultado automático válido (encaminhado para revisão humana).
+              </p>
+            }
+          </div>
+
+          @if (chamado.resultadoRevisado; as rev) {
+            <div class="subcard subcard-revisado">
+              <h4>Decisão humana ({{ chamado.revisadoPor }})</h4>
+              <p>
+                <strong>Suficientes:</strong>
+                {{ rev.suficientes ? 'Sim' : 'Não' }}
+              </p>
+              @if (rev.informacoesAusentes.length > 0) {
+                <ul class="lista-perguntas">
+                  @for (info of rev.informacoesAusentes; track info.informacao) {
+                    <li>
+                      <strong>{{ info.informacao }}</strong>
+                      <p>{{ info.pergunta }}</p>
+                      <small>Motivo: {{ info.motivo }}</small>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="vazio">Chamado liberado para atendimento.</p>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      @if (!chamadoFinalizado()) {
+        <div class="card">
+          <h3>Complementar chamado</h3>
+          <form (ngSubmit)="enviarComplemento()">
+            <label for="complemento-input">Resposta às perguntas ou novos detalhes</label>
+            <textarea
+              id="complemento-input"
+              name="complementoTexto"
+              rows="3"
+              maxlength="2000"
+              [(ngModel)]="complementoTexto"
+              placeholder="Ex.: O erro aparece ao clicar em Confirmar Matrícula na disciplina de Redes e exibe Código 500."
+              [disabled]="enviando()"
+            ></textarea>
+            <div class="acoes-linha">
+              <span class="contador">{{ complementoTexto.length }}/2000</span>
+              <button type="submit" [disabled]="enviando()">
+                Enviar complemento
+              </button>
+            </div>
+          </form>
+
+          <hr class="divisor" />
+
+          <h4>Anexar captura de tela ou arquivo TXT (multimodal)</h4>
+          <div class="anexo-form">
+            <input
+              type="file"
+              accept=".png,.jpg,.jpeg,.webp,.txt,image/png,image/jpeg,image/webp,text/plain"
+              (change)="onArquivoSelecionado($event)"
+              [disabled]="enviando()"
+            />
+            <input
+              type="text"
+              name="observacaoAnexo"
+              [(ngModel)]="observacaoAnexo"
+              maxlength="500"
+              placeholder="Observação opcional sobre o anexo"
+              [disabled]="enviando()"
+            />
+            <button
+              type="button"
+              class="btn-secundario"
+              (click)="enviarAnexo()"
+              [disabled]="enviando() || !arquivoSelecionado"
+            >
+              Analisar anexo
+            </button>
+          </div>
+        </div>
+      }
+
+      <div class="card">
+        <h3>Revisão humana</h3>
+        <div class="revisao-campos">
+          <input
+            type="text"
+            name="revisorNome"
+            [(ngModel)]="revisorNome"
+            placeholder="Nome da pessoa revisora"
+            maxlength="120"
+            [disabled]="enviando()"
+          />
+          <input
+            type="text"
+            name="revisorObservacao"
+            [(ngModel)]="revisorObservacao"
+            placeholder="Observação opcional"
+            maxlength="1000"
+            [disabled]="enviando()"
+          />
+        </div>
+
+        <div class="botoes">
+          @if (chamado.resultadoIa) {
+            <button
+              type="button"
+              (click)="confirmarResultadoIa()"
+              [disabled]="enviando()"
+            >
+              Confirmar resultado da IA
+            </button>
+          }
+          <button
+            type="button"
+            class="btn-secundario"
+            (click)="abrirCorrecao()"
+            [disabled]="enviando()"
+          >
+            Corrigir manualmente
+          </button>
+        </div>
+
+        @if (modoCorrecao()) {
+          <div class="correcao-box">
+            <label class="checkbox-label">
+              <input
+                type="checkbox"
+                name="correcaoSuficientes"
+                [(ngModel)]="correcaoSuficientes"
+              />
+              As informações já são suficientes para iniciar o atendimento
+            </label>
+
+            @if (!correcaoSuficientes) {
+              @for (item of correcaoItens; track $index) {
+                <div class="item-correcao">
+                  <input
+                    type="text"
+                    [(ngModel)]="item.informacao"
+                    [name]="'info-' + $index"
+                    placeholder="Informação ausente"
+                  />
+                  <input
+                    type="text"
+                    [(ngModel)]="item.motivo"
+                    [name]="'motivo-' + $index"
+                    placeholder="Motivo"
+                  />
+                  <input
+                    type="text"
+                    [(ngModel)]="item.pergunta"
+                    [name]="'pergunta-' + $index"
+                    placeholder="Pergunta objetiva (sem pedir segredos)"
+                  />
+                  <button
+                    type="button"
+                    class="btn-secundario"
+                    (click)="removerItemCorrecao($index)"
+                  >
+                    Remover
+                  </button>
+                </div>
+              }
+              <button
+                type="button"
+                class="btn-secundario"
+                (click)="adicionarItemCorrecao()"
+              >
+                + Adicionar pergunta
+              </button>
+            }
+
+            <div class="botoes" style="margin-top: 0.75rem">
+              <button
+                type="button"
+                (click)="salvarCorrecao()"
+                [disabled]="enviando()"
+              >
+                Salvar correção
+              </button>
+              <button
+                type="button"
+                class="btn-secundario"
+                (click)="modoCorrecao.set(false)"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="card">
+        <h3>Histórico de interações</h3>
+        @if (chamado.interacoes.length === 0) {
+          <p class="vazio">Nenhuma interação registrada.</p>
+        } @else {
+          <ul class="timeline">
+            @for (interacao of chamado.interacoes; track interacao.id) {
+              <li>
+                <div class="timeline-meta">
+                  <strong>{{ interacao.tipo }}</strong>
+                  <span>({{ interacao.origem }})</span>
+                  <small>{{ interacao.criadoEm | date: 'dd/MM/yyyy HH:mm:ss' }}</small>
+                </div>
+                <pre class="timeline-conteudo">{{ interacao.conteudo }}</pre>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    } @else {
+      <div class="card">
+        <p class="vazio">
+          Abra um novo chamado ou selecione um chamado existente ao lado para
+          acompanhar o fluxo de complementação, análise multimodal e revisão
+          humana.
+        </p>
+      </div>
+    }
+  </section>
+</div>

@@ -1,0 +1,17 @@
+meta {
+  name: 09 - Erro Texto Inválido (400)
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/chamados/triagem
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "texto": "          "
+  }
+}

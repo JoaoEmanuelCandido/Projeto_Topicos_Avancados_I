@@ -84,6 +84,7 @@ export class IaController {
   }
 
   @Post('analisar-arquivo')
+  @HttpCode(HttpStatus.OK)
   @UseInterceptors(
     FileInterceptor('arquivo', {
       storage: memoryStorage(),

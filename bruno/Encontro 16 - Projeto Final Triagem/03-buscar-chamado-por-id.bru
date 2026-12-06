@@ -1,0 +1,11 @@
+meta {
+  name: 03 - Buscar Chamado por ID
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/chamados/triagem/{{chamadoId}}
+  body: none
+  auth: none
+}

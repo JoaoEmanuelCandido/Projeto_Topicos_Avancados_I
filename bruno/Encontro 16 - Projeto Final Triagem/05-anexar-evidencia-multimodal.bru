@@ -1,0 +1,16 @@
+meta {
+  name: 05 - Anexar Evidência Multimodal
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/chamados/triagem/{{chamadoId}}/anexo
+  body: multipartForm
+  auth: none
+}
+
+body:multipart-form {
+  arquivo: @file(evidencia-exemplo.txt)
+  observacao: Anexo complementar de teste
+}

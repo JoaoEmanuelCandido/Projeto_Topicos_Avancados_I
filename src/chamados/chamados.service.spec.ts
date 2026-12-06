@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
     MODELO_PROVIDER,
@@ -55,5 +56,13 @@ describe('ChamadosService', () => {
         await expect(
             service.classificar('Minha senha expirou.'),
         ).rejects.toThrow('categoria inválida');
+    });
+
+    it('rejeita texto com apenas espaços após trim', async () => {
+        await expect(
+            service.classificar('          '),
+        ).rejects.toBeInstanceOf(BadRequestException);
+
+        expect(gerar).not.toHaveBeenCalled();
     });
 });

@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  BadRequestException,
   Inject,
   Injectable,
 } from '@nestjs/common';
@@ -32,6 +33,13 @@ export class ChamadosService {
 
   async classificar(textoOriginal: string): Promise<ClassificacaoResultado> {
     const texto = textoOriginal.trim();
+
+    if (texto.length < 10) {
+      throw new BadRequestException(
+        'O texto do chamado deve ter ao menos 10 caracteres úteis',
+      );
+    }
+
     const prompt = buildClassificacaoPrompt(texto);
     const resultado = await this.modelo.gerar({ mensagem: prompt });
     const categoria = resultado.resposta.trim().toUpperCase();
@@ -53,6 +61,12 @@ export class ChamadosService {
     texto: string,
   ): Promise<ResultadoInformacoesAusentes> {
     const textoNormalizado = texto.trim();
+
+    if (textoNormalizado.length < 10) {
+      throw new BadRequestException(
+        'O texto do chamado deve ter ao menos 10 caracteres úteis',
+      );
+    }
 
     const resultado = await this.modelo.gerar({
       mensagem: `Você analisa chamados de suporte de uma instituição de ensino.

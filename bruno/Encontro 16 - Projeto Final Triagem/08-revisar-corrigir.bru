@@ -1,0 +1,27 @@
+meta {
+  name: 08 - Revisar (Corrigir Manualmente)
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/chamados/triagem/{{chamadoId}}/revisao
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "acao": "CORRIGIR",
+    "revisor": "Roberio Batista",
+    "suficientes": false,
+    "informacoesAusentes": [
+      {
+        "informacao": "Mensagem de erro",
+        "motivo": "Permite diagnosticar a causa do bloqueio de acesso.",
+        "pergunta": "Qual mensagem de erro aparece na tela de login?"
+      }
+    ],
+    "observacao": "Ajuste manual da triagem."
+  }
+}

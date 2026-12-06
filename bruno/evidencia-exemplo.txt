@@ -1,0 +1,4 @@
+Relato complementar da tela:
+Sistema: SIGAA
+Ação executada: Confirmar matrícula na disciplina Redes de Computadores
+Mensagem exibida: Erro HTTP 500 - Falha interna ao gravar turma no período 2026.2.

@@ -8,6 +8,7 @@ export class ChamadosController {
   constructor(private readonly chamados: ChamadosService) { }
 
   @Post('classificar')
+  @HttpCode(200)
   classificar(@Body() dto: ClassificarChamadoDto) {
     return this.chamados.classificar(dto.texto);
   }

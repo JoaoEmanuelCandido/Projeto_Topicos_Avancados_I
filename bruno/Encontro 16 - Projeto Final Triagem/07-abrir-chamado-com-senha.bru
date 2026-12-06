@@ -1,0 +1,23 @@
+meta {
+  name: 07 - Abrir Chamado com Senha (Teste Proteção)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/chamados/triagem
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "texto": "Não consigo entrar no portal acadêmico. Minha senha é SENHA-FICTICIA-123 e aparece um erro."
+  }
+}
+
+script:post-response {
+  if (res.status === 201 && res.body?.id) {
+    bru.setEnvVar("chamadoId", res.body.id);
+  }
+}

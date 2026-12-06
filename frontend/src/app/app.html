@@ -1,4 +1,36 @@
-<main>
-  <h1>Chat local com streaming</h1>
-  <app-chat-stream />
+<main class="shell">
+  <header class="topo">
+    <div>
+      <h1>Central de Triagem Acadêmica</h1>
+      <p class="subtitulo">
+        Identificação de informações ausentes, complementação iterativa e revisão humana
+      </p>
+    </div>
+
+    <nav class="abas" aria-label="Navegação principal">
+      <button
+        type="button"
+        [class.ativa]="abaAtiva() === 'triagem'"
+        (click)="abaAtiva.set('triagem')"
+      >
+        Triagem de Chamados
+      </button>
+      <button
+        type="button"
+        [class.ativa]="abaAtiva() === 'stream'"
+        (click)="abaAtiva.set('stream')"
+      >
+        Chat Streaming
+      </button>
+    </nav>
+  </header>
+
+  @if (abaAtiva() === 'triagem') {
+    <app-triagem-chamados />
+  } @else {
+    <section class="stream-card">
+      <h2>Chat local com streaming</h2>
+      <app-chat-stream />
+    </section>
+  }
 </main>

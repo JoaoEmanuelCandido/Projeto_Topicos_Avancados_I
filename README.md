@@ -1,3 +1,110 @@
+# Central de Triagem Acadêmica — Identificação de Informações Ausentes
+
+Projeto final desenvolvido por **Robério Batista & João Emanuel**, integrando **Angular**, **NestJS**, **PostgreSQL com pgvector**, **Ollama** e **Docker Compose** para auxiliar na abertura, complementação iterativa, análise multimodal e revisão humana de chamados acadêmicos.
+
+## Problema e Proposta
+
+Chamados de atendimento acadêmico chegam frequentemente com dados insuficientes, exigindo trocas manuais repetitivas antes do início do atendimento. A aplicação:
+
+1. Recebe a abertura do chamado pelo frontend Angular;
+2. Consulta referências de diagnóstico via busca vetorial (RAG + `pgvector`) quando disponíveis;
+3. Solicita ao Ollama a identificação de informações críticas ausentes;
+4. Valida rigorosamente o contrato JSON e bloqueia perguntas sobre segredos (senhas, tokens, CPF completo);
+5. Persiste chamado, perguntas já feitas, complementos, anexos e revisão humana no PostgreSQL;
+6. Permite complementação iterativa (texto e anexos PNG/JPEG/WebP/TXT) sem repetir perguntas anteriores;
+7. Garante revisão humana explícita para confirmar ou corrigir o resultado proposto pela IA.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    U[Usuário] --> A[Angular :4200]
+    A --> N[NestJS :3000]
+    N --> V[Validação e Regras]
+    V --> O[Ollama :11434]
+    O --> V
+    V --> P[(PostgreSQL + pgvector :5432)]
+    V --> H[Revisão Humana]
+    N -. apoio RAG .-> R[Ingestão + Embeddings]
+    N -. evolução futura .-> T[Tool Calling autorizado]
+```
+
+## Como executar com Docker Compose
+
+1. Copie `.env.example` para `.env` caso queira definir `HF_TOKEN` (para treinamento) ou ajustar UID/GID:
+   ```bash
+   cp .env.example .env
+   ```
+2. Suba os serviços principais (`postgres`, `ollama`, `backend`, `frontend`):
+   ```bash
+   docker compose up -d --build
+   ```
+3. Garanta os modelos necessários no Ollama:
+   ```bash
+   docker compose exec ollama ollama pull llama3.2:latest
+   docker compose exec ollama ollama pull nomic-embed-text
+   # Opcional para análise visual de imagens (anexos PNG/JPEG/WebP):
+   docker compose exec ollama ollama pull gemma3:4b
+   ```
+   > **Observação sobre `OLLAMA_MODEL`:** o `compose.yaml` vem configurado com `OLLAMA_MODEL: llama3.2-suporte` (modelo ajustado no Encontro 15). Para usar o fluxo JSON estruturado de triagem/informações ausentes ou análise visual de imagens com melhor aderência, utilize `llama3.2:latest` ou `gemma3:4b` em `OLLAMA_MODEL`.
+
+4. (Opcional) Execute a ingestão e vetorização da base de conhecimento em `base-conhecimento/`:
+   ```bash
+   POST http://localhost:3000/rag/ingestao
+   POST http://localhost:3000/rag/vetorizacao
+   ```
+
+5. Acesse a aplicação Angular em `http://localhost:4200`.
+
+## Endpoints principais
+
+### Triagem e Workflow (Projeto Final — Feature 4)
+- `GET /chamados/triagem` — lista chamados registrados no PostgreSQL.
+- `GET /chamados/triagem/:id` — retorna detalhes, proposta da IA, decisão revisada e histórico de interações.
+- `POST /chamados/triagem` — cria chamado e executa primeira análise de informações ausentes.
+- `POST /chamados/triagem/:id/complementar` — adiciona complemento do solicitante, evita repetir perguntas já realizadas e reavalia.
+- `POST /chamados/triagem/:id/anexo` — recebe `multipart/form-data` (`arquivo` PNG/JPEG/WebP/TXT + `observacao` opcional), extrai evidência e reavalia o chamado.
+- `POST /chamados/triagem/:id/revisao` — registra confirmação (`CONFIRMAR`) ou correção (`CORRIGIR`) por uma pessoa revisora.
+
+### Classificação e Análise Isolada
+- `POST /chamados/classificar` — classifica chamado nas 5 categorias fechadas (`ACESSO`, `FINANCEIRO`, `MATRICULA`, `DOCUMENTOS`, `OUTROS`).
+- `POST /chamados/informacoes-ausentes` — endpoint direto da Feature 4 (Encontro 12).
+
+### RAG (Encontros 17 e 18)
+- `POST /rag/ingestao` — lê `.txt` e `.md` de `base-conhecimento/` e gera `documentos.json` e `trechos.jsonl`.
+- `GET /rag/ingestao/status` — exibe catálogo e contagem de trechos.
+- `POST /rag/vetorizacao` — gera embeddings via `/api/embed` (`nomic-embed-text`, 768 dimensões) e persiste no PostgreSQL com `pgvector`.
+
+### IA e Conversas (Encontros 06, 08, 09 e 14)
+- `POST /ia/responder` | `POST /ia/responder-stream` | `POST /ia/analisar-arquivo`
+- `POST /conversas` | `POST /conversas/:sessionId/mensagens` | `GET /conversas/:sessionId/mensagens` | `DELETE /conversas/:sessionId`
+
+## Testes e Avaliação
+
+Todos os comandos devem ser executados dentro do container `backend`:
+
+```bash
+# Testes unitários (sem dependência do Ollama ou PostgreSQL em execução)
+docker compose run --rm --no-deps backend npm test
+
+# Build do backend e frontend
+docker compose run --rm --no-deps backend npm run build
+docker compose run --rm --no-deps frontend npm run build
+
+# Avaliação real do classificador de chamados com Ollama ativo
+docker compose exec backend npm run avaliar:chamados
+```
+
+## Segurança, Privacidade e Limitações
+
+- **Sem acesso direto do navegador**: o frontend Angular comunica-se apenas com o backend NestJS; Ollama e PostgreSQL ficam isolados na rede interna do Docker Compose.
+- **Proteção contra solicitação de segredos**: o backend rejeita respostas da IA (e correções) que solicitem `senha`, `password`, `token`, `código de autenticação` ou `CPF completo`, encaminhando o chamado para `AGUARDANDO_REVISAO_HUMANA`.
+- **Prompt injection e dados não confiáveis**: entradas de usuários, anexos TXT e referências recuperadas são delimitados por tags (`<chamado>`, `<complementos>`, `<documento>`, `<referencias_diagnostico>`).
+- **Retenção de anexos**: apenas a evidência textual extraída é registrada em `chamados_interacoes`; bytes brutos de imagens não são gravados no banco.
+- **Limitações atuais**: não há autenticação/autorização de usuários por sessão (o nome do revisor é informado manualmente para fins didáticos), e a análise visual depende de um modelo multimodal configurado em `OLLAMA_MODEL` (ex.: `gemma3:4b`).
+
+---
+
 # Avaliação de Classificação com Llama 3.2: Antes e Após o Treinamento
 
 Esse repositório vem sendo desenvolvido e expandido a cada etapa da disciplina. Nesta etapa, o objetivo foi aplicar um ajuste fino (fine-tuning com LoRA via Docker) no modelo `llama3.2:1b` e avaliar como as respostas se comportam antes e depois desse treinamento, comparando o modelo original (`llama3.2:1b`) com o modelo ajustado (`llama3.2-suporte`).
